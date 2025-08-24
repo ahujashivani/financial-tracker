@@ -1,0 +1,317 @@
+# Financial Tracker API
+
+A RESTful API for tracking financial expenses with name and price information. Built with FastAPI for deployment on AWS Lambda using Docker and Terraform.
+
+## Description
+
+This financial tracker provides a simple API to manage your expenses with two main endpoints:
+- GET: Retrieve all tracked items
+- POST: Add new financial items with name and price
+
+The application uses PostgreSQL for persistent storage and is designed to be deployed as a serverless function on AWS Lambda.
+
+No front end is needed, as this is backend-only and can be tested using POSTMAN locally.
+
+## Architecture
+
+- **Backend**: FastAPI (Python)
+- **Database**: PostgreSQL
+- **Containerization**: Docker
+- **Deployment**: AWS Lambda
+- **Infrastructure**: Terraform for AWS resource management
+
+## API Endpoints
+
+### GET /items
+Retrieve all financial tracker items.
+
+**Response:**
+```json
+[
+  {
+    "id": 1,
+    "name": "Coffee",
+    "price": 4.50,
+    "created_at": "2024-01-15T10:30:00Z"
+  },
+  {
+    "id": 2,
+    "name": "Lunch",
+    "price": 12.99,
+    "created_at": "2024-01-15T12:00:00Z"
+  }
+]
+```
+
+### POST /items
+Add a new financial item to the tracker.
+
+**Request Body:**
+```json
+{
+  "name": "Grocery Shopping",
+  "price": 45.67
+}
+```
+
+**Response:**
+```json
+{
+  "id": 3,
+  "name": "Grocery Shopping",
+  "price": 45.67,
+  "created_at": "2024-01-15T15:30:00Z"
+}
+```
+
+### GET /health
+Health check endpoint.
+
+**Response:**
+```json
+{
+  "status": "healthy"
+}
+```
+
+## Getting Started
+
+### Prerequisites
+
+- Python 3.11+
+- Docker
+- AWS CLI configured
+- Terraform installed
+- PostgreSQL (for local development)
+
+### Local Development
+
+1. Clone the repository
+```bash
+git clone https://github.com/yourusername/financial-tracker.git
+cd financial-tracker
+```
+
+2. Install Python dependencies
+```bash
+pip install -r requirements.txt
+```
+
+3. Set up environment variables
+```bash
+cp env.example .env
+# Edit .env with your database credentials
+```
+
+4. Run the application
+```bash
+# Using Python directly
+python app.py
+
+# Or using the startup script
+chmod +x start.sh
+./start.sh
+```
+
+The API will be available at `http://localhost:3000`
+
+## Database Setup
+
+### Local Development
+```sql
+CREATE TABLE financial_items (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    price DECIMAL(10,2) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+### Production
+The application is configured to work with Amazon RDS PostgreSQL.
+
+## Docker
+
+### Build Docker Image
+```bash
+docker build -t financial-tracker .
+```
+
+### Run Locally with Docker
+```bash
+docker run -p 3000:3000 --env-file .env financial-tracker
+```
+
+### Docker Compose (with database)
+```bash
+docker-compose up -d
+```
+
+This will start both the application and a PostgreSQL database with sample data.
+
+## AWS Lambda Deployment
+
+### Prerequisites
+1. Configure AWS credentials:
+```bash
+aws configure
+```
+
+2. Create a VPC and subnets (or use existing ones)
+3. Update `terraform/terraform.tfvars` with your AWS configuration
+
+### Manual Deployment
+1. Build and push Docker image to ECR:
+```bash
+# Get login token
+aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin YOUR_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com
+
+# Build for AWS Lambda (uncomment Lambda CMD in Dockerfile)
+docker build --platform linux/amd64 -t financial-tracker .
+docker tag financial-tracker:latest YOUR_ECR_REPO_URI:latest
+docker push YOUR_ECR_REPO_URI:latest
+```
+
+2. Deploy using Terraform (see Terraform section below)
+
+### Terraform Infrastructure
+
+#### Setup
+1. Navigate to terraform directory:
+```bash
+cd terraform/
+```
+
+2. Copy and configure variables:
+```bash
+cp terraform.tfvars.example terraform.tfvars
+# Edit terraform.tfvars with your specific values
+```
+
+3. Initialize and deploy:
+```bash
+terraform init
+terraform plan -var-file="terraform.tfvars"
+terraform apply -var-file="terraform.tfvars"
+```
+
+#### Infrastructure Components
+The Terraform configuration creates:
+- AWS Lambda function
+- Amazon ECR repository
+- IAM roles and policies
+- API Gateway HTTP API
+- RDS PostgreSQL instance
+- VPC Security Groups
+- CloudWatch logs
+
+#### Terraform Commands
+```bash
+# Initialize Terraform
+terraform init
+
+# Plan deployment
+terraform plan -var-file="terraform.tfvars"
+
+# Apply changes
+terraform apply -var-file="terraform.tfvars"
+
+# Destroy infrastructure
+terraform destroy -var-file="terraform.tfvars"
+```
+
+## Environment Variables
+
+Create a `.env` file from `env.example`:
+
+```bash
+# Database
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=financial_tracker
+DB_USER=your_username
+DB_PASSWORD=your_password
+
+# AWS (for production)
+AWS_REGION=us-east-1
+AWS_ACCESS_KEY_ID=your_access_key
+AWS_SECRET_ACCESS_KEY=your_secret_key
+
+# Application
+PORT=3000
+```
+
+## Project Structure
+
+```
+financial-tracker/
+├── src/
+│   ├── handlers/
+│   │   ├── __init__.py
+│   │   └── financial_items.py
+│   ├── models/
+│   │   ├── __init__.py
+│   │   └── database.py
+│   ├── utils/
+│   │   ├── __init__.py
+│   │   └── config.py
+│   └── __init__.py
+├── terraform/
+│   ├── main.tf
+│   ├── variables.tf
+│   ├── outputs.tf
+│   └── terraform.tfvars.example
+├── app.py
+├── lambda_handler.py
+├── Dockerfile
+├── docker-compose.yml
+├── init.sql
+├── requirements.txt
+├── env.example
+├── start.sh
+└── README.md
+```
+
+## API Documentation
+
+Once the application is running, you can access the automatic API documentation at:
+- Swagger UI: `http://localhost:3000/docs`
+- ReDoc: `http://localhost:3000/redoc`
+
+## Testing
+
+You can test the API using curl, Postman, or any HTTP client:
+
+```bash
+# Health check
+curl http://localhost:3000/health
+
+# Get all items
+curl http://localhost:3000/items
+
+# Create a new item
+curl -X POST http://localhost:3000/items \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Coffee", "price": 4.50}'
+```
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add some amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## Roadmap
+
+- [x] Basic API endpoints (GET, POST)
+- [x] Database integration
+- [x] Docker containerization
+- [x] AWS Lambda deployment
+- [x] Terraform infrastructure
+- [x] FastAPI implementation
